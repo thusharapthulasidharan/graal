@@ -37,7 +37,7 @@ jobs:
 
             - name: Extract graalvm archive
               run: |
-                mkdir -p extrcated
+                mkdir -p extracted
                 Archive=$(find ./artifacts -name "graalvm.tgz" -print -quit)
                 if[-z "$ARCHIVE"]; then
                     echo "GraalVM archive not found!"
