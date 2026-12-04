@@ -33,7 +33,7 @@ jobs:
                 path: ./artifacts
                 github-token: ${{secrets.GITHUB_TOKEN}}
                 repository: ${{github.repository}}
-                run-id: ${{inputs.build_run_id || github.event.workflow_run.id}}
+                run-id: ${{github.event.workflow_run.id}}
 
             
             
