@@ -36,39 +36,41 @@ jobs:
                 run-id: ${{inputs.build_run_id || github.event.workflow_run.id}}
 
             
-            - name: Debug and extract GraalVM archive
+            
+            
+            - name: Extract GraalVM archive
               shell: bash
               run: |
-                set -euxo pipefail
+                set -euo pipefail
 
-                echo "STEP 1: Check artifact directory"
-                ls -lah ./artifacts
-
-                echo "STEP 2: List all downloaded files"
+                echo "Checking downloaded artifact..."
                 find ./artifacts -type f -print
 
-                echo "STEP 3: Locate GraalVM archive"
                 ARCHIVE=$(find ./artifacts -type f -name "graalvm.tgz" -print -quit)
 
                 if [ -z "$ARCHIVE" ]; then
-                  echo "ERROR: graalvm.tgz not found"
+                  echo "ERROR: GraalVM archive not found!"
                   exit 1
                 fi
 
-                echo "STEP 4: Verify archive"
-                ls -lh "$ARCHIVE"
-                file "$ARCHIVE"
+                echo "Archive found: $ARCHIVE"
 
-                echo "STEP 5: Validate archive contents"
-                tar -tzf "$ARCHIVE" | head -30
+                echo "Validating archive..."
+                tar -tzf "$ARCHIVE" > archive-contents.txt
 
-                echo "STEP 6: Extract archive"
+                echo "First 30 archive entries:"
+                head -30 archive-contents.txt
+
+                echo "Extracting GraalVM archive..."
                 mkdir -p extracted
                 tar -xzf "$ARCHIVE" -C extracted
 
-                echo "STEP 7: Verify extracted files"
-                ls -lah extracted/
-                ls -lah extracted/graalvm/bin/
+                echo "Verifying extracted directory..."
+                ls -lah extracted/graalvm/
+
+                echo "GraalVM extraction completed successfully."
+
+
 
 
             - name: Run trivy vul scanner
