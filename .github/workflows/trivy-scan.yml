@@ -83,7 +83,7 @@ jobs:
                 exit-code: '0'
 
             - name: upload result to github security
-              uses: action/upload-artifact@v4
+              uses: actions/upload-artifact@v4
               if: always()
               with:
                 name: trivy-scan-table-report
