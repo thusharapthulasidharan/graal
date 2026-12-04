@@ -1,0 +1,65 @@
+name: GraalVM Trivy Scan
+
+on:
+ workflow_run:
+    workflows:
+     - Build GraalVM
+    types:
+     - completed
+
+permissions:
+ actions: read
+ contents: read
+ security-events: write
+
+jobs:
+    trivy-scan:
+        name: scan graalvm artifact
+        if: github.event.workflow_run.conclusion == 'Success'
+        runs-on: ubuntu-latest
+
+        steps:
+
+            - name: Download graalvm artifact
+              uses: actions/download-artifact@v4
+              with:
+                path: ./artifacts
+                github-token: ${{secrets.GITHUB_TOKEN}}
+                repository: ${{github.repository}}
+                run-id: ${{github.event.workflow_run.id}}
+
+            - name: Extract graalvm archive
+              run: |
+                mkdir -p extrcated
+                Archive=$(find ./artifacts -name "graalvm.tgz" -print -quit)
+                if[-z "$ARCHIVE"]; then
+                    echo "GraalVM archive not found!"
+                    exit 1
+                fi
+                tar -xzf "$ARCHIVE" -C extracted
+
+            - name: Run trivy vul scanner
+              uses: aquasecurity/trivy-action@v0.36.0
+              with:
+                scan-type: 'fs'
+                sacn-ref: './extracted'
+                format: 'sarif'
+                output: 'trivy-results.sarif'
+                exit-code: '0'
+
+            - name: upload result to github security
+              uses: github/codeql-action/upload-sarif@v4
+              if: always()
+              with:
+                sarif_file: 'trivy-results.sarif'
+
+            - name: upload sarif report
+              uses: actions/upload-artifact@v4
+              if: always()
+              with:
+                name: graalvm-trivy-report
+                path: trivy-results.sarif
+                if-no-files-found: warn
+                retention-days: 1
+
+
