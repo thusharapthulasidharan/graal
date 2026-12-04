@@ -7,6 +7,13 @@ on:
     types:
      - completed
 
+ workflow_dispatch:
+    inputs:
+        build_run_id:
+            description: 'GraalVM build run id'
+            required: true
+            type: string
+
 permissions:
  actions: read
  contents: read
@@ -26,7 +33,7 @@ jobs:
                 path: ./artifacts
                 github-token: ${{secrets.GITHUB_TOKEN}}
                 repository: ${{github.repository}}
-                run-id: ${{github.event.workflow_run.id}}
+                run-id: ${{inputs.build_run_id || github.event.workflow_run.id}}
 
             - name: Extract graalvm archive
               run: |
