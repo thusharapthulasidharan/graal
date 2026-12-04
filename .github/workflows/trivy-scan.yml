@@ -1,11 +1,6 @@
 name: GraalVM Trivy Scan
 
 on:
- workflow_run:
-    workflows:
-     - Build GraalVM
-    types:
-     - completed
 
  workflow_dispatch:
     inputs:
@@ -22,7 +17,7 @@ permissions:
 jobs:
     trivy-scan:
         name: scan graalvm artifact
-        if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+        if: github.event_name == 'workflow_dispatch'
         runs-on: ubuntu-latest
 
         steps:
@@ -33,7 +28,7 @@ jobs:
                 path: ./artifacts
                 github-token: ${{secrets.GITHUB_TOKEN}}
                 repository: ${{github.repository}}
-                run-id: ${{inputs.build_run_id || github.event.workflow_run.id}}
+                run-id: ${{inputs.build_run_id}}
 
             
             
