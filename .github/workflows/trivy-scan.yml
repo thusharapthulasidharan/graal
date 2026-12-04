@@ -35,15 +35,41 @@ jobs:
                 repository: ${{github.repository}}
                 run-id: ${{inputs.build_run_id || github.event.workflow_run.id}}
 
-            - name: Extract graalvm archive
+            
+            - name: Debug and extract GraalVM archive
+              shell: bash
               run: |
-                mkdir -p extracted
-                Archive=$(find ./artifacts -name "graalvm.tgz" -print -quit)
-                if[-z "$ARCHIVE"]; then
-                    echo "GraalVM archive not found!"
-                    exit 1
+                set -euxo pipefail
+
+                echo "STEP 1: Check artifact directory"
+                ls -lah ./artifacts
+
+                echo "STEP 2: List all downloaded files"
+                find ./artifacts -type f -print
+
+                echo "STEP 3: Locate GraalVM archive"
+                ARCHIVE=$(find ./artifacts -type f -name "graalvm.tgz" -print -quit)
+
+                if [ -z "$ARCHIVE" ]; then
+                  echo "ERROR: graalvm.tgz not found"
+                  exit 1
                 fi
+
+                echo "STEP 4: Verify archive"
+                ls -lh "$ARCHIVE"
+                file "$ARCHIVE"
+
+                echo "STEP 5: Validate archive contents"
+                tar -tzf "$ARCHIVE" | head -30
+
+                echo "STEP 6: Extract archive"
+                mkdir -p extracted
                 tar -xzf "$ARCHIVE" -C extracted
+
+                echo "STEP 7: Verify extracted files"
+                ls -lah extracted/
+                ls -lah extracted/graalvm/bin/
+
 
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
