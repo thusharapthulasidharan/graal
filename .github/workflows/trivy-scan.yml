@@ -49,7 +49,7 @@ jobs:
               uses: aquasecurity/trivy-action@v0.36.0
               with:
                 scan-type: 'fs'
-                sacn-ref: './extracted'
+                sacn-ref: './extracted/graalvm'
                 format: 'sarif'
                 output: 'trivy-results.sarif'
                 exit-code: '0'
