@@ -78,8 +78,8 @@ jobs:
               with:
                 scan-type: 'fs'
                 sacn-ref: './extracted/graalvm'
-                format: 'sarif'
-                output: 'trivy-results.sarif'
+                format: 'table'
+                output: 'trivy-results.table'
                 exit-code: '0'
 
             - name: upload result to github security
