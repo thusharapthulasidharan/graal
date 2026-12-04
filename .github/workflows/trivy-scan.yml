@@ -83,18 +83,14 @@ jobs:
                 exit-code: '0'
 
             - name: upload result to github security
-              uses: github/codeql-action/upload-sarif@v4
+              uses: action/upload-artifact@v4
               if: always()
               with:
-                sarif_file: 'trivy-results.txt'
+                name: trivy-scan-table-report
+                path: 'trivy-results.txt'
+                if-no-file-found: warn
+                
 
-            - name: upload sarif report
-              uses: actions/upload-artifact@v4
-              if: always()
-              with:
-                name: graalvm-trivy-report
-                path: trivy-results.sarif
-                if-no-files-found: warn
-                retention-days: 1
+           
 
 
