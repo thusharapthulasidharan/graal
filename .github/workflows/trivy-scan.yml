@@ -22,7 +22,7 @@ permissions:
 jobs:
     trivy-scan:
         name: scan graalvm artifact
-        if: github.event.workflow_run.conclusion == 'Success'
+        if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
         runs-on: ubuntu-latest
 
         steps:
