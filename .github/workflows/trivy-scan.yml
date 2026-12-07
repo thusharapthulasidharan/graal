@@ -61,6 +61,12 @@ jobs:
               with:
                 version: latest
 
+            - name: verify trivy installation
+              run: |
+                echo "Checking trivy installtion"
+                which trivy
+                trivy --version
+
 
             - name: Generate GraalVM SBOM
               run: |
