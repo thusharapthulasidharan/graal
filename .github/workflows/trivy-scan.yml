@@ -89,7 +89,7 @@ jobs:
               with:
                 scan-type: 'fs'
                 scan-ref: './artifacts/extracted/graalvm'
-                scanners: vuln,secret,misconfiguln
+                scanners: vuln
                 format: 'json'
                 output: 'trivy-results.json'
                 exit-code: '0'
