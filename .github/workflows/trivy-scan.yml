@@ -87,8 +87,9 @@ jobs:
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
               with:
-                scan-type: 'fs'
+                scan-type: 'rootfs'
                 scan-ref: './artifacts/extracted/graalvm'
+                scanners: vuln
                 format: 'table'
                 output: 'trivy-results.txt'
                 exit-code: '0'
@@ -99,4 +100,4 @@ jobs:
               with:
                 name: trivy-scan-table-report
                 path: 'trivy-results.txt'
-                if-no-file-found: warn
+                if-no-files-found: warn
