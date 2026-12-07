@@ -87,18 +87,34 @@ jobs:
                 echo "Checking Java module image"
                 ls -lh ./artifacts/extracted/graalvm/lib/modules
 
+            - name: Inspect Java archive metadata
+              shell: bash
+              run: |
+                echo "Checking JAR files..."
+
+                find ./artifacts/extracted/graalvm -type f -name "*.jar" -print
+
+                echo "Checking Maven metadata inside JAR files..."
+
+                find ./artifacts/extracted/graalvm -type f -name "*.jar" -print0 |
+                while IFS= read -r -d '' jar; do
+                  if unzip -l "$jar" | grep -q "META-INF/maven/.*/pom.properties"; then
+                    echo "Maven metadata found: $jar"
+                  fi
+                done
+            - name: Run Trivy filesystem scan
+              shell: bash
+              run: |
+                  rivy fs \
+                    --debug \
+                    --scanners vuln \
+                    --format table \
+                    ./artifacts/extracted/graalvm
 
 
 
-            - name: Run trivy vul scanner
-              uses: aquasecurity/trivy-action@v0.36.0
-              with:
-                scan-type: 'fs'
-                scan-ref: './artifacts/extracted/graalvm'
-                scanners: vuln
-                format: 'table'
-                output: 'trivy-table-results.txt'
-                exit-code: '0'
+
+        
 
             - name: upload result to github security
               uses: actions/upload-artifact@v4
