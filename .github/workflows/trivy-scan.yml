@@ -36,25 +36,9 @@ jobs:
             - name: Extract GraalVM archive
               shell: bash
               run: |
-                set -euo pipefail
-                echo "Checking downloaded artifact..."
-                find ./artifacts -type f -print
-                ARCHIVE=$(find ./artifacts -type f -name "graalvm.tgz" -print -quit)
-                if [ -z "$ARCHIVE" ]; then
-                  echo "ERROR: GraalVM archive not found!"
-                  exit 1
-                fi
-                echo "Archive found: $ARCHIVE"
-                echo "Validating archive..."
-                tar -tzf "$ARCHIVE" > archive-contents.txt
-                echo "First 30 archive entries:"
-                head -30 archive-contents.txt
-                echo "Extracting GraalVM archive..."
-                mkdir -p extracted
-                tar -xzf "$ARCHIVE" -C extracted
-                echo "Verifying extracted directory..."
-                ls -lah extracted/graalvm/
-                echo "GraalVM extraction completed successfully."
+                mkdir -p ./artifacts/extracted
+                tar -xzf ./artifacts/graalvm/graalvm.tgz \
+                  -C ./artifacts/extracted
 
             - name: Identify extracted GraalVM directory
               run: |
