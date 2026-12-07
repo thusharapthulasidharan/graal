@@ -98,6 +98,6 @@ jobs:
               uses: actions/upload-artifact@v4
               if: always()
               with:
-                name: trivy-scan-table-report
+                name: trivy-scan-report
                 path: 'trivy-results.json'
                 if-no-file-found: warn
