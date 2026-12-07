@@ -1,123 +1,140 @@
+
 name: GraalVM Trivy Scan
 
 on:
-
- workflow_dispatch:
+  workflow_dispatch:
     inputs:
-        build_run_id:
-            description: 'GraalVM build run id'
-            required: true
-            type: string
+      build_run_id:
+        description: 'GraalVM build run id'
+        required: true
+        type: string
 
 permissions:
- actions: read
- contents: read
- security-events: write
+  actions: read
+  contents: read
+  security-events: write
 
 jobs:
-    trivy-scan:
-        name: scan graalvm artifact
-        if: github.event_name == 'workflow_dispatch'
-        runs-on: ubuntu-latest
+  trivy-scan:
+    name: Scan GraalVM artifact
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
 
-        steps:
+    steps:
+      - name: Download GraalVM artifact
+        uses: actions/download-artifact@v4
+        with:
+          path: ./artifacts
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.build_run_id }}
 
-            - name: Download graalvm artifact
-              uses: actions/download-artifact@v4
-              with:
-                path: ./artifacts
-                github-token: ${{secrets.GITHUB_TOKEN}}
-                repository: ${{github.repository}}
-                run-id: ${{inputs.build_run_id}}
+      - name: Extract GraalVM archive
+        shell: bash
+        run: |
+          set -euo pipefail
 
-            
-            
-            
-            - name: Extract GraalVM archive
-              shell: bash
-              run: |
-                mkdir -p ./artifacts/extracted
-                tar -xzf ./artifacts/graalvm/graalvm.tgz \
-                  -C ./artifacts/extracted
+          mkdir -p ./artifacts/extracted
 
+          ARCHIVE="./artifacts/graalvm/graalvm.tgz"
 
-            - name: Identify extracted GraalVM directory
-              run: |
-                pwd
-                echo "Artifact directory structure"
-                find ./artifacts -maxdepth 5 -print
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "ERROR: GraalVM archive not found!"
+            find ./artifacts -type f -print
+            exit 1
+          fi
 
-            - name: Install trivy
-              uses: aquasecurity/setup-trivy@v0.3.1
-              with:
-                version: latest
+          tar -xzf "$ARCHIVE" -C ./artifacts/extracted
 
-            - name: verify trivy installation
-              run: |
-                echo "Checking trivy installtion"
-                which trivy
-                trivy --version
-            - name: Generate GraalVM SBOM
-              run: |
-                trivy fs \
-                  --debug \
-                  --format cyclonedx \
-                  --output graalvm-sbom.json \
-                  ./artifacts/extracted/graalvm
+          echo "Extraction completed."
+          ls -lah ./artifacts/extracted/graalvm/
 
-            - name: Check SBOM contents
-              run: |
-                echo "Number of components detected:"
-                jq '.components | length' graalvm-sbom.json
+      - name: Identify extracted GraalVM directory
+        run: |
+          echo "Artifact directory structure:"
+          find ./artifacts -maxdepth 5 -print
 
-                echo "Detected components:"
-                jq -r '.components[]? | "\(.name) - \(.version // "version unknown")"' graalvm-sbom.json
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.3.1
+        with:
+          version: latest
 
-            - name: Inspect GraalVM distribution
-              run: |
-                echo "Checking extracted directories"
-                ls -lah ./artifacts/extracted/
+      - name: Verify Trivy installation
+        run: |
+          echo "Checking Trivy installation"
+          which trivy
+          trivy --version
 
-                echo "Checking JMOD files"
-                find ./artifacts/extracted/graalvm -type f -name "*.jmod"
+      - name: Generate GraalVM SBOM
+        run: |
+          trivy fs \
+            --debug \
+            --format cyclonedx \
+            --output graalvm-sbom.json \
+            ./artifacts/extracted/graalvm
 
-                echo "Checking JAR files"
-                find ./artifacts/extracted/graalvm -type f -name "*.jar"
+      - name: Check SBOM contents
+        run: |
+          echo "Number of components detected:"
+          jq '.components | length' graalvm-sbom.json
 
-                echo "Checking Java module image"
-                ls -lh ./artifacts/extracted/graalvm/lib/modules
+          echo "Detected components:"
+          jq -r '.components[]? | "\(.name) - \(.version // "version unknown")"' graalvm-sbom.json
 
-            - name: Inspect Java archive metadata
-              shell: bash
-              run: |
-                echo "Checking JAR files..."
+      - name: Inspect GraalVM distribution
+        run: |
+          echo "Checking JMOD files:"
+          find ./artifacts/extracted/graalvm -type f -name "*.jmod"
 
-                find ./artifacts/extracted/graalvm -type f -name "*.jar" -print
+          echo "Checking JAR files:"
+          find ./artifacts/extracted/graalvm -type f -name "*.jar"
 
-                echo "Checking Maven metadata inside JAR files..."
+          echo "Checking Java executable:"
+          find ./artifacts/extracted/graalvm -type f -name java
 
-                find ./artifacts/extracted/graalvm -type f -name "*.jar" -print0 |
-                while IFS= read -r -d '' jar; do
-                  if unzip -l "$jar" | grep -q "META-INF/maven/.*/pom.properties"; then
-                    echo "Maven metadata found: $jar"
-                  fi
-                done
+      - name: Inspect JAR manifest metadata
+        shell: bash
+        run: |
+          JAR="./artifacts/extracted/graalvm/lib/svm/builder/svm.jar"
 
-            - name: Run Trivy filesystem scan
-              shell: bash
-              run: |
-                 trivy fs \
-                    --debug \
-                    --scanners vuln \
-                    --format table \
-                    ./artifacts/extracted/graalvm
+          echo "Inspecting JAR: $JAR"
 
+          if [ ! -f "$JAR" ]; then
+            echo "JAR file not found!"
+            exit 1
+          fi
 
+          echo "JAR contents:"
+          unzip -l "$JAR" | head -30
 
-            - name: upload result to github security
-              uses: actions/upload-artifact@v4
-              if: always()
-              with:
-                name: trivy-scan-report
-                path: 'trivy-table-results.txt'
-                if-no-files-found: warn
+          echo "Manifest metadata:"
+          unzip -p "$JAR" META-INF/MANIFEST.MF || true
+
+      - name: Test Trivy scan on individual JAR
+        run: |
+          trivy fs \
+            --debug \
+            --scanners vuln \
+            --list-all-pkgs \
+            ./artifacts/extracted/graalvm/lib/svm/builder/svm.jar
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: './artifacts/extracted/graalvm'
+          scanners: vuln
+          format: table
+          output: 'trivy-table-results.txt'
+          exit-code: '0'
+
+      - name: Upload Trivy report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-scan-report
+          path: |
+            trivy-table-results.txt
+            graalvm-sbom.json
+          if-no-files-found: warn
+          retention-days: 1
