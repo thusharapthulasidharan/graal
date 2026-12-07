@@ -55,6 +55,15 @@ jobs:
                 echo "Verifying extracted directory..."
                 ls -lah extracted/graalvm/
                 echo "GraalVM extraction completed successfully."
+
+
+            - name: Generate GraalVM SBOM
+              run: |
+                trivy fs \
+                --format cyclonedx
+                --output graalvm-sbom.json \
+                ./artifacts/extracted/graalvm
+
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
               with:
