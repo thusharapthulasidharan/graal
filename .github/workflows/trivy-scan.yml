@@ -49,38 +49,6 @@ jobs:
           echo "Extraction completed."
           ls -lah ./artifacts/extracted/graalvm/
 
-      - name: Identify extracted GraalVM directory
-        run: |
-          echo "Artifact directory structure:"
-          find ./artifacts -maxdepth 5 -print
-
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.3.1
-        with:
-          version: latest
-
-      - name: Verify Trivy installation
-        run: |
-          echo "Checking Trivy installation"
-          which trivy
-          trivy --version
-
-      - name: Generate GraalVM SBOM
-        run: |
-          trivy fs \
-            --debug \
-            --format cyclonedx \
-            --output graalvm-sbom.json \
-            ./artifacts/extracted/graalvm
-
-      - name: Check SBOM contents
-        run: |
-          echo "Number of components detected:"
-          jq '.components | length' graalvm-sbom.json
-
-          echo "Detected components:"
-          jq -r '.components[]? | "\(.name) - \(.version // "version unknown")"' graalvm-sbom.json
-
       - name: Inspect GraalVM distribution
         run: |
           echo "Checking JMOD files:"
@@ -91,32 +59,6 @@ jobs:
 
           echo "Checking Java executable:"
           find ./artifacts/extracted/graalvm -type f -name java
-
-      - name: Inspect JAR manifest metadata
-        shell: bash
-        run: |
-          JAR="./artifacts/extracted/graalvm/lib/svm/builder/svm.jar"
-
-          echo "Inspecting JAR: $JAR"
-
-          if [ ! -f "$JAR" ]; then
-            echo "JAR file not found!"
-            exit 1
-          fi
-
-          echo "JAR contents:"
-          unzip -l "$JAR" | head -30
-
-          echo "Manifest metadata:"
-          unzip -p "$JAR" META-INF/MANIFEST.MF || true
-
-      - name: Test Trivy scan on individual JAR
-        run: |
-          trivy fs \
-            --debug \
-            --scanners vuln \
-            --list-all-pkgs \
-            ./artifacts/extracted/graalvm/lib/svm/builder/svm.jar
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@v0.36.0
