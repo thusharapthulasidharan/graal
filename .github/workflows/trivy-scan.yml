@@ -66,11 +66,29 @@ jobs:
                   --output graalvm-sbom.json \
                   ./artifacts/extracted/graalvm
 
+            - name: Inspect GraalVM distributions
+              run: |
+                echo "Checking extyracted directories"
+                ls -lah ./artifacts/extracted/
+
+                echo "Checking graalvm files"
+                find ./artifacts/extracted/ -type f | head -100
+
+                echo "checking java executable"
+                find ./artifacts/extracted/ -type f -name java
+
+                echo "checking JMOD files"
+                find ./artifacts/extracted/ -type f -name "*.jmod"
+
+                echo "checking jar files"
+                find ./artifacts/extracted/ -type f -name "*.jmod" 
+
+
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
               with:
                 scan-type: 'fs'
-                scan-ref: './artifacts/extracted/graalvm'
+                scan-ref: '.artifacts/extracted/graalvm'
                 format: 'table'
                 output: 'trivy-results.txt'
                 exit-code: '0'
