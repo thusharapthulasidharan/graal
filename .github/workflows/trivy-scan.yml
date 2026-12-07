@@ -64,7 +64,7 @@ jobs:
                   --debug \
                   --format cyclonedx \
                   --output graalvm-sbom.json \
-                  ../artifacts/extracted/graalvm
+                  ./artifacts/extracted/graalvm
 
             - name: Inspect GraalVM distributions
               run: |
