@@ -87,11 +87,11 @@ jobs:
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
               with:
-                scan-type: 'rootfs'
+                scan-type: 'fs'
                 scan-ref: './artifacts/extracted/graalvm'
-                scanners: vuln
-                format: 'table'
-                output: 'trivy-results.txt'
+                scanners: vuln,secret,misconfiguln
+                format: 'json'
+                output: 'trivy-results.json'
                 exit-code: '0'
 
             - name: upload result to github security
@@ -99,5 +99,5 @@ jobs:
               if: always()
               with:
                 name: trivy-scan-table-report
-                path: 'trivy-results.txt'
+                path: 'trivy-results.json'
                 if-no-file-found: warn
