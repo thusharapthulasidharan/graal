@@ -56,6 +56,11 @@ jobs:
                 ls -lah extracted/graalvm/
                 echo "GraalVM extraction completed successfully."
 
+            - name: Install trivy
+              uses: aquasecurity/setup-trivy@v0.2.3
+              with:
+                version: latest
+
 
             - name: Generate GraalVM SBOM
               run: |
