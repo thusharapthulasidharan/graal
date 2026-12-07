@@ -72,7 +72,7 @@ jobs:
               run: |
                 trivy fs \
                   --debug \
-                  --format cyclonedx
+                  --format cyclonedx \
                   --output graalvm-sbom.json \
                   ./artifacts/extracted/graalvm
 
