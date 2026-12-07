@@ -56,6 +56,12 @@ jobs:
                 ls -lah extracted/graalvm/
                 echo "GraalVM extraction completed successfully."
 
+            - name: Identify extracted GraalVM directory
+              run: |
+                pwd
+                echo "Artifact directory structure"
+                find ./artifacts -maxdepth 5 -print
+
             - name: Install trivy
               uses: aquasecurity/setup-trivy@v0.3.1
               with:
