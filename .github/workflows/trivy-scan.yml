@@ -91,7 +91,7 @@ jobs:
                 scan-ref: './artifacts/extracted/graalvm'
                 scanners: vuln
                 format: 'table'
-                output: 'trivy-results.txt'
+                output: 'trivy-table-results.txt'
                 exit-code: '0'
 
             - name: upload result to github security
