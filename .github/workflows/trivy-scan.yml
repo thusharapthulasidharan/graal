@@ -57,7 +57,7 @@ jobs:
                 echo "GraalVM extraction completed successfully."
 
             - name: Install trivy
-              uses: aquasecurity/setup-trivy@v0.3.1
+              uses: aquasecurity/setup-trivy@v0.2.3
               with:
                 version: latest
 
@@ -65,9 +65,10 @@ jobs:
             - name: Generate GraalVM SBOM
               run: |
                 trivy fs \
-                --format cyclonedx
-                --output graalvm-sbom.json \
-                ./artifacts/extracted/graalvm
+                  --debug \
+                  --format cyclonedx
+                  --output graalvm-sbom.json \
+                  ./artifacts/extracted/graalvm
 
             - name: Run trivy vul scanner
               uses: aquasecurity/trivy-action@v0.36.0
