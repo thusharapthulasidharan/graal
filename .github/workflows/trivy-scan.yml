@@ -90,8 +90,8 @@ jobs:
                 scan-type: 'fs'
                 scan-ref: './artifacts/extracted/graalvm'
                 scanners: vuln
-                format: 'json'
-                output: 'trivy-results.json'
+                format: 'table'
+                output: 'trivy-results.txt'
                 exit-code: '0'
 
             - name: upload result to github security
@@ -99,5 +99,5 @@ jobs:
               if: always()
               with:
                 name: trivy-scan-report
-                path: 'trivy-results.json'
-                if-no-file-found: warn
+                path: 'trivy-table-results.txt'
+                if-no-files-found: warn
