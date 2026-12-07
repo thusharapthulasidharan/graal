@@ -40,6 +40,7 @@ jobs:
                 tar -xzf ./artifacts/graalvm/graalvm.tgz \
                   -C ./artifacts/extracted
 
+
             - name: Identify extracted GraalVM directory
               run: |
                 pwd
@@ -56,8 +57,6 @@ jobs:
                 echo "Checking trivy installtion"
                 which trivy
                 trivy --version
-
-
             - name: Generate GraalVM SBOM
               run: |
                 trivy fs \
@@ -66,22 +65,29 @@ jobs:
                   --output graalvm-sbom.json \
                   ./artifacts/extracted/graalvm
 
-            - name: Inspect GraalVM distributions
+            - name: Check SBOM contents
               run: |
-                echo "Checking extyracted directories"
+                echo "Number of components detected:"
+                jq '.components | length' graalvm-sbom.json
+
+                echo "Detected components:"
+                jq -r '.components[]? | "\(.name) - \(.version // "version unknown")"' graalvm-sbom.json
+
+            - name: Inspect GraalVM distribution
+              run: |
+                echo "Checking extracted directories"
                 ls -lah ./artifacts/extracted/
 
-                echo "Checking graalvm files"
-                find ./artifacts/extracted/ -type f | head -100
+                echo "Checking JMOD files"
+                find ./artifacts/extracted/graalvm -type f -name "*.jmod"
 
-                echo "checking java executable"
-                find ./artifacts/extracted/ -type f -name java
+                echo "Checking JAR files"
+                find ./artifacts/extracted/graalvm -type f -name "*.jar"
 
-                echo "checking JMOD files"
-                find ./artifacts/extracted/ -type f -name "*.jmod"
+                echo "Checking Java module image"
+                ls -lh ./artifacts/extracted/graalvm/lib/modules
 
-                echo "checking jar files"
-                find ./artifacts/extracted/ -type f -name "*.jmod" 
+
 
 
             - name: Run trivy vul scanner
