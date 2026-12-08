@@ -23,6 +23,13 @@ on:
         required: true
         type: string
 
+
+      offline_scan:
+        description: 'Enable Trivy offline scanning'
+        required: false
+        type: boolean
+        default: false
+
 permissions:
   actions: read
   contents: read
@@ -117,6 +124,7 @@ jobs:
           format: table
           output: trivy-results-repo-${{ inputs.version }}.txt
           exit-code: '0'
+          offline-scan: ${{ inputs.offline_scan }}
 
       - name: Upload Trivy repository scan report
         if: always()
