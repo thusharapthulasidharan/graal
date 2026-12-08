@@ -6,7 +6,7 @@ on:
     inputs:
       build_run_id:
         description: 'GraalVM build run id'
-        required: true
+        required: false
         type: string
 
       scan_type:
