@@ -4,10 +4,6 @@ name: GraalVM Trivy Scan
 on:
   workflow_dispatch:
     inputs:
-      build_run_id:
-        description: 'GraalVM build run id'
-        required: false
-        type: string
 
       scan_type:
         description: 'Trivy Scan Type'
@@ -17,6 +13,11 @@ on:
           - Build Scanning
           - Repo Scanning
 
+      build_run_id:
+        description: 'GraalVM build run ID (required for Build Scanning)'
+        required: false
+        type: string
+
       version:
         description: 'GraalVM release version'
         required: true
@@ -25,15 +26,19 @@ on:
 permissions:
   actions: read
   contents: read
-  security-events: write
 
 jobs:
+
+  # Build artifact scanning
+
   trivy-build-scan:
     name: Scan GraalVM artifact
-    if: github.event_name == 'workflow_dispatch' && inputs.scan_type == 'Build Scanning'
+    if: inputs.scan_type == 'Build Scanning'
     runs-on: ubuntu-latest
+    
 
     steps:
+
       - name: Download GraalVM artifact
         uses: actions/download-artifact@v4
         with:
@@ -52,77 +57,72 @@ jobs:
           ARCHIVE="./artifacts/graalvm/graalvm.tgz"
 
           if [ ! -f "$ARCHIVE" ]; then
-            echo "ERROR: GraalVM archive not found!"
+            echo "::error::GraalVM archive not found!"
             find ./artifacts -type f -print
             exit 1
           fi
 
           tar -xzf "$ARCHIVE" -C ./artifacts/extracted
 
-          echo "Extraction completed."
-          ls -lah ./artifacts/extracted/graalvm/
+          GRAALVM_DIR="./artifacts/extracted/graalvm"
 
-      - name: Inspect GraalVM distribution
-        run: |
-          echo "Checking JMOD files:"
-          find ./artifacts/extracted/graalvm -type f -name "*.jmod"
+          if [ ! -d "$GRAALVM_DIR" ]; then
+            echo "::error::Extracted GraalVM directory not found!"
+            find ./artifacts/extracted -maxdepth 3 -print
+            exit 1
+          fi
 
-          echo "Checking JAR files:"
-          find ./artifacts/extracted/graalvm -type f -name "*.jar"
+          echo "GraalVM extraction completed."
+          ls -lah "$GRAALVM_DIR"
 
-          echo "Checking Java executable:"
-          find ./artifacts/extracted/graalvm -type f -name java
 
-      - name: Scan graal file system
+      - name: Scan GraalVM distribution
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scan-ref: .
+          scan-ref: ./artifacts/extracted/graalvm
           scanners: vuln
           format: table
-          output: 'trivy-results-${{inputs.version}}-.txt'
+          output: trivy-results-build-${{ inputs.version }}.txt
           exit-code: '0'
 
-      - name: Upload Trivy report
-        uses: actions/upload-artifact@v4
+      - name: Upload Trivy build scan report
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: trivy-scan-report-${{inputs.version}}
-          path: |
-            trivy-results-${{inputs.version}}-.txt
-            graalvm-sbom.json
+          name: trivy-build-scan-${{ inputs.version }}
+          path: trivy-results-build-${{ inputs.version }}.txt
           if-no-files-found: warn
-          retention-days: 1
+          retention-days: 7
+
+  # Source repository scanning
 
   trivy-repo-scan:
     name: Scan GraalVM repository
-    if: github.event_name == 'workflow_dispatch' && inputs.scan_type == 'Repo Scanning'
+    if: inputs.scan_type == 'Repo Scanning'
     runs-on: ubuntu-latest
 
     steps:
-      - name: checkout code
+      - name: Checkout GraalVM repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Scan graal file system
+      - name: Scan GraalVM source repository
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           scanners: vuln
           format: table
-          output: 'trivy-results-${{inputs.version}}.txt'
+          output: trivy-results-repo-${{ inputs.version }}.txt
           exit-code: '0'
 
-      - name: Upload Trivy report
-        uses: actions/upload-artifact@v4
+      - name: Upload Trivy repository scan report
         if: always()
+        uses: actions/upload-artifact@v4
         with:
-          name: trivy-scan-report-${{inputs.version}}
-          path: |
-            trivy-results-${{inputs.version}}.txt
-            graalvm-sbom.json
+          name: trivy-repo-scan-${{ inputs.version }}
+          path: trivy-results-repo-${{ inputs.version }}.txt
           if-no-files-found: warn
-          retention-days: 1
-
+          retention-days: 7
