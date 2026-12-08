@@ -64,7 +64,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
-          scan-ref: './artifacts/extracted/graalvm'
+          #scan-ref: './artifacts/extracted/graalvm'
           scanners: vuln
           format: table
           output: 'trivy-table-results.txt'
