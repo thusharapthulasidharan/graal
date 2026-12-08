@@ -30,7 +30,7 @@ permissions:
 jobs:
   trivy-build-scan:
     name: Scan GraalVM artifact
-    if: github.event_name == 'workflow_dispatch' & ${{inputs.scan_type}} == 'Build Scanning'
+    if: github.event_name == 'workflow_dispatch' && inputs.scan_type == 'Build Scanning'
     runs-on: ubuntu-latest
 
     steps:
@@ -96,7 +96,7 @@ jobs:
 
   trivy-repo-scan:
     name: Scan GraalVM repository
-    if: github.event_name == 'workflow_dispatch' & ${{inputs.scan_type}} == 'Repo Scanning'
+    if: github.event_name == 'workflow_dispatch' && inputs.scan_type == 'Repo Scanning'
     runs-on: ubuntu-latest
 
     steps:
@@ -112,7 +112,7 @@ jobs:
           scan-ref: .
           scanners: vuln
           format: table
-          output: 'trivy-results-${{inputs.version}}-.txt'
+          output: 'trivy-results-${{inputs.version}}.txt'
           exit-code: '0'
 
       - name: Upload Trivy report
@@ -121,7 +121,7 @@ jobs:
         with:
           name: trivy-scan-report-${{inputs.version}}
           path: |
-            trivy-results-${{inputs.version}}-.txt
+            trivy-results-${{inputs.version}}.txt
             graalvm-sbom.json
           if-no-files-found: warn
           retention-days: 1
