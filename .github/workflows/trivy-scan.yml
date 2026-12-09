@@ -141,17 +141,24 @@ jobs:
           scan-type: fs
           scan-ref: ./artifacts/extracted/graalvm
           scanners: vuln
-          format: table
-          output: trivy-results-build-${{ inputs.version }}.txt
+          format: json
+          output: trivy-results-build-${{ inputs.version }}.json
           severity: ${{inputs.severity}}
           exit-code: '0'
+
+      - name: Summary and gate
+        env:
+          REPORT: trivy-results-build-${{ inputs.version }}.json
+          TITLE: Source (repository)
+          #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
+        run: bash -c "$SUMMARY_SCRIPT"
 
       - name: Upload Trivy build scan report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: trivy-build-scan-${{ inputs.version }}
-          path: trivy-results-build-${{ inputs.version }}.txt
+          path: trivy-results-build-${{ inputs.version }}.*
           if-no-files-found: warn
           retention-days: 7
 
