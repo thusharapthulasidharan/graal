@@ -12,6 +12,18 @@ on:
         options:
           - Build Scanning
           - Repo Scanning
+        default: Repo Scanning
+
+      severity:
+        description: 'Select vulnerability severity'
+        required: true
+        type: choice
+        options:
+          - CRITICAL
+          - HIGH
+          - MEDIUM
+          - LOW
+          - CRITICAL,HIGH,MEDIUM,LOW
 
       build_run_id:
         description: 'GraalVM build run ID (required for Build Scanning)'
@@ -91,6 +103,7 @@ jobs:
           scanners: vuln
           format: table
           output: trivy-results-build-${{ inputs.version }}.txt
+          severity: ${{inputs.severity}}
           exit-code: '0'
 
       - name: Upload Trivy build scan report
@@ -123,8 +136,10 @@ jobs:
           scanners: vuln
           format: table
           output: trivy-results-repo-${{ inputs.version }}.txt
-          exit-code: '0'
+          severity: ${{inputs.severity}}
           offline-scan: ${{ inputs.offline_scan }}
+          exit-code: '0'
+
 
       - name: Upload Trivy repository scan report
         if: always()
