@@ -23,7 +23,7 @@ on:
           - HIGH
           - MEDIUM
           - LOW
-        default: 'CRITICAL,HIGH,MEDIUM,LOW'
+        default: CRITICAL,HIGH
 
       build_run_id:
         description: 'GraalVM build run ID (required for Build Scanning)'
