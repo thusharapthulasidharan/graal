@@ -12,6 +12,7 @@ on:
         options:
           - Build Scanning
           - Repo Scanning
+        default: Repo Scanning
 
       severity:
         description: 'Select vulnerability severity'
