@@ -134,11 +134,18 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln
-          format: table
-          output: trivy-results-repo-${{ inputs.version }}.txt
+          format: json
+          output: trivy-results-repo-${{ inputs.version }}.json
           severity: ${{inputs.severity}}
           offline-scan: ${{ inputs.offline_scan }}
           exit-code: '0'
+
+      - name: Summary and gate
+        env:
+          REPORT: trivy-results-repo-${{ inputs.version }}.json
+          TITLE: Source (repository)
+          #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
+        run: bash -c "$SUMMARY_SCRIPT"
 
 
       - name: Upload Trivy repository scan report
@@ -146,6 +153,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: trivy-repo-scan-${{ inputs.version }}
-          path: trivy-results-repo-${{ inputs.version }}.txt
+          path: trivy-results-repo-${{ inputs.version }}.json
           if-no-files-found: warn
           retention-days: 7
