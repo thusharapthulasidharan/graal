@@ -1,4 +1,3 @@
-
 name: GraalVM Trivy Scan
 
 on:
@@ -34,6 +33,15 @@ on:
         description: 'GraalVM release version'
         required: true
         type: string
+
+      report_format:
+        description: 'Select Trivy report format'
+        required: true
+        type: choice
+        options:
+          - table
+          - json
+        default: table
 
 
 
@@ -153,6 +161,26 @@ jobs:
           #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
         run: bash -c "$SUMMARY_SCRIPT"
 
+
+      - name: Generate selected report format
+        env:
+          REPORT_FORMAT: ${{ inputs.report_format }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REPORT_FORMAT" = "table" ]; then
+            OUTPUT_FILE="trivy-results-build-${VERSION}.txt"
+          else
+            OUTPUT_FILE="trivy-results-build-${VERSION}.json"
+          fi
+
+          trivy convert \
+            --format "$REPORT_FORMAT" \
+            --output "$OUTPUT_FILE" \
+            "trivy-results-build-${VERSION}.json"
+
+
+
+
       - name: Upload Trivy build scan report
         if: always()
         uses: actions/upload-artifact@v4
@@ -192,6 +220,23 @@ jobs:
           TITLE: Source (repository)
           #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
         run: bash -c "$SUMMARY_SCRIPT"
+
+
+      - name: Generate selected report format
+        env:
+          REPORT_FORMAT: ${{ inputs.report_format }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REPORT_FORMAT" = "table" ]; then
+            OUTPUT_FILE="trivy-results-repo-${VERSION}.txt"
+          else
+            OUTPUT_FILE="trivy-results-repo-${VERSION}.json"
+          fi
+
+          trivy convert \
+            --format "$REPORT_FORMAT" \
+            --output "$OUTPUT_FILE" \
+            "trivy-results-repo-${VERSION}.json"
 
 
       - name: Upload Trivy repository scan report
