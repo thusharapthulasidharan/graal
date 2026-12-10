@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2023, 2023, Oracle and/or its affiliates. All rights reserved.
+ * Copyright (c) 2013, 2017, Oracle and/or its affiliates. All rights reserved.
  * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
  *
  * This code is free software; you can redistribute it and/or modify it
@@ -22,18 +22,30 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
-package com.oracle.svm.core.heap;
+package com.oracle.svm.guest.staging.core.deopt;
 
-import com.oracle.svm.guest.staging.hub.Hybrid;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+import org.graalvm.nativeimage.Platform;
+import org.graalvm.nativeimage.Platforms;
 
 /**
- * A filler object with a variable size, for filling gaps in the heap. This is not a normal hybrid
- * object and instead behaves more like a primitive array. Note that this class must have an empty
- * reference map and that it may only be used by the GCs. Also note that we must not allocate any
- * instances of that class at run-time (i.e., only the GC may use this class).
+ * Used to test specialization and deoptimization. This annotation works in conjunction with
+ * {@link DeoptTest}. The purpose of these annotations is to test specialization and deoptimization
+ * without the need of runtime compilation (which makes things a lot faster).
+ * <p>
+ * Use {@link Specialize} on methods which call {@link DeoptTest} methods. The arguments of the
+ * calls must evaluate to constants and they define the specialization of arguments.
+ * <p>
+ * Note that there may not be more than one call from a {@link Specialize} method to a
+ * {@link DeoptTest} method.
  */
-@Hybrid(componentType = int.class)
-public final class FillerArray {
-    private FillerArray() {
-    }
+@Retention(RetentionPolicy.RUNTIME)
+@Target(ElementType.METHOD)
+@Platforms(Platform.HOSTED_ONLY.class)
+public @interface Specialize {
+
 }
