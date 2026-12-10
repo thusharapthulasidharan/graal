@@ -1,4 +1,3 @@
-
 name: GraalVM Trivy Scan
 
 on:
@@ -35,16 +34,65 @@ on:
         required: true
         type: string
 
+      report_format:
+        description: 'Select Trivy report format'
+        required: true
+        type: choice
+        options:
+          - table
+          - json
+        default: table
 
-      offline_scan:
-        description: 'Enable Trivy offline scanning'
-        required: false
-        type: boolean
-        default: false
+
 
 permissions:
   actions: read
   contents: read
+
+env:
+  FAIL_ON: ${{ inputs.fail-on-severity || 'none' }}
+  # Shared by the "Summary and gate" steps. Inputs: REPORT (Trivy JSON), TITLE, FAIL_ON.
+  SUMMARY_SCRIPT: |
+    set -euo pipefail
+    case "${FAIL_ON,,}" in
+      critical) min=4 ;; high) min=3 ;; medium) min=2 ;; low) min=1 ;; *) min=99 ;;
+    esac
+    jq -r --arg title "$TITLE" --arg failon "$FAIL_ON" '
+      def rank: {"CRITICAL":4,"HIGH":3,"MEDIUM":2,"LOW":1}[.] // 0;
+      ([.Results[]? | .Target as $t | .Vulnerabilities[]? | . + {Target: $t}]
+        | unique_by(.VulnerabilityID + "|" + .PkgName + "|" + .InstalledVersion + "|" + .Target)) as $v
+      | ([.Results[]?.Secrets[]?] | length) as $secrets
+      | ([.Results[]?.Misconfigurations[]? | select(.Status == "FAIL")] | length) as $misconf
+      | "### Trivy: \($title)\n",
+        "| Severity | Vulnerabilities | Fix available |",
+        "|---|---:|---:|",
+        (["CRITICAL","HIGH","MEDIUM","LOW","UNKNOWN"][] as $s
+          | ($v | map(select(.Severity == $s))) as $x
+          | "| \($s) | \($x | length) | \($x | map(select((.FixedVersion // "") != "")) | length) |"),
+        "",
+        (if $secrets > 0 then "- Secrets found: **\($secrets)**" else empty end),
+        (if $misconf > 0 then "- Failed misconfiguration checks: **\($misconf)**" else empty end),
+        "- Gate: fail on fixable **\($failon)** and above\n",
+        ( $v | map(select(.Severity | rank >= 3)) | sort_by(-(.Severity | rank), .PkgName) ) as $top
+        | if ($top | length) > 0 then
+            "<details><summary>Critical and high (\($top | length))</summary>\n",
+            "| Severity | ID | Package | Installed | Fixed in | Found in |",
+            "|---|---|---|---|---|---|",
+            ($top[:50][] | "| \(.Severity) | [\(.VulnerabilityID)](\(.PrimaryURL // "")) | \(.PkgName) | \(.InstalledVersion) | \(.FixedVersion // "-") | `\(.PkgPath // .Target)` |"),
+            (if ($top | length) > 50 then "\n(first 50 shown; full list in the JSON artifact)" else empty end),
+            "</details>"
+          else empty end
+    ' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+    fixable=$(jq --argjson min "$min" '
+      def rank: {"CRITICAL":4,"HIGH":3,"MEDIUM":2,"LOW":1}[.] // 0;
+      [.Results[]?.Vulnerabilities[]? | select((.Severity | rank) >= $min and (.FixedVersion // "") != "")
+        | .VulnerabilityID + "|" + .PkgName + "|" + .InstalledVersion] | unique | length' "$REPORT")
+    if [ "$min" -lt 99 ] && [ "$fixable" -gt 0 ]; then
+      echo "::error::$fixable fixable vulnerabilities at or above ${FAIL_ON^^} in $TITLE"
+      exit 1
+    fi
+    echo "Gate passed ($fixable fixable at/above ${FAIL_ON})."
 
 jobs:
 
@@ -101,17 +149,44 @@ jobs:
           scan-type: fs
           scan-ref: ./artifacts/extracted/graalvm
           scanners: vuln
-          format: table
-          output: trivy-results-build-${{ inputs.version }}.txt
+          format: json
+          output: trivy-results-build-${{ inputs.version }}.json
           severity: ${{inputs.severity}}
           exit-code: '0'
+
+      - name: Summary and gate
+        env:
+          REPORT: trivy-results-build-${{ inputs.version }}.json
+          TITLE: Source (repository)
+          #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
+        run: bash -c "$SUMMARY_SCRIPT"
+
+
+      - name: Generate selected report format
+        env:
+          REPORT_FORMAT: ${{ inputs.report_format }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REPORT_FORMAT" = "table" ]; then
+            OUTPUT_FILE="trivy-results-build-${VERSION}.txt"
+          else
+            OUTPUT_FILE="trivy-results-build-${VERSION}.json"
+          fi
+
+          trivy convert \
+            --format "$REPORT_FORMAT" \
+            --output "$OUTPUT_FILE" \
+            "trivy-results-build-${VERSION}.json"
+
+
+
 
       - name: Upload Trivy build scan report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: trivy-build-scan-${{ inputs.version }}
-          path: trivy-results-build-${{ inputs.version }}.txt
+          path: trivy-results-build-${{ inputs.version }}.*
           if-no-files-found: warn
           retention-days: 7
 
@@ -134,11 +209,34 @@ jobs:
           scan-type: fs
           scan-ref: .
           scanners: vuln
-          format: table
-          output: trivy-results-repo-${{ inputs.version }}.txt
+          format: json
+          output: trivy-results-repo-${{ inputs.version }}.json
           severity: ${{inputs.severity}}
-          offline-scan: ${{ inputs.offline_scan }}
           exit-code: '0'
+
+      - name: Summary and gate
+        env:
+          REPORT: trivy-results-repo-${{ inputs.version }}.json
+          TITLE: Source (repository)
+          #FAIL_ON: ${{ github.event_name == 'schedule' && 'none' || env.FAIL_ON }}
+        run: bash -c "$SUMMARY_SCRIPT"
+
+
+      - name: Generate selected report format
+        env:
+          REPORT_FORMAT: ${{ inputs.report_format }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REPORT_FORMAT" = "table" ]; then
+            OUTPUT_FILE="trivy-results-repo-${VERSION}.txt"
+          else
+            OUTPUT_FILE="trivy-results-repo-${VERSION}.json"
+          fi
+
+          trivy convert \
+            --format "$REPORT_FORMAT" \
+            --output "$OUTPUT_FILE" \
+            "trivy-results-repo-${VERSION}.json"
 
 
       - name: Upload Trivy repository scan report
@@ -146,6 +244,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: trivy-repo-scan-${{ inputs.version }}
-          path: trivy-results-repo-${{ inputs.version }}.txt
+          path: trivy-results-repo-${{ inputs.version }}.*
           if-no-files-found: warn
           retention-days: 7
