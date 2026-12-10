@@ -83,7 +83,6 @@ env:
             "</details>"
           else empty end
     ' "$REPORT" >> "$GITHUB_STEP_SUMMARY"
-
     fixable=$(jq --argjson min "$min" '
       def rank: {"CRITICAL":4,"HIGH":3,"MEDIUM":2,"LOW":1}[.] // 0;
       [.Results[]?.Vulnerabilities[]? | select((.Severity | rank) >= $min and (.FixedVersion // "") != "")
@@ -93,7 +92,6 @@ env:
       exit 1
     fi
     echo "Gate passed ($fixable fixable at/above ${FAIL_ON})."
-
 jobs:
 
   # Build artifact scanning
@@ -118,31 +116,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           mkdir -p ./artifacts/extracted
-
           ARCHIVE="./artifacts/graalvm/graalvm.tgz"
-
           if [ ! -f "$ARCHIVE" ]; then
             echo "::error::GraalVM archive not found!"
             find ./artifacts -type f -print
             exit 1
           fi
-
           tar -xzf "$ARCHIVE" -C ./artifacts/extracted
-
           GRAALVM_DIR="./artifacts/extracted/graalvm"
-
           if [ ! -d "$GRAALVM_DIR" ]; then
             echo "::error::Extracted GraalVM directory not found!"
             find ./artifacts/extracted -maxdepth 3 -print
             exit 1
           fi
-
           echo "GraalVM extraction completed."
           ls -lah "$GRAALVM_DIR"
-
-
       - name: Scan GraalVM distribution
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -172,15 +161,10 @@ jobs:
           else
             OUTPUT_FILE="trivy-results-build-${VERSION}.json"
           fi
-
           trivy convert \
             --format "$REPORT_FORMAT" \
             --output "$OUTPUT_FILE" \
             "trivy-results-build-${VERSION}.json"
-
-
-
-
       - name: Upload Trivy build scan report
         if: always()
         uses: actions/upload-artifact@v4
@@ -232,13 +216,10 @@ jobs:
           else
             OUTPUT_FILE="trivy-results-repo-${VERSION}.json"
           fi
-
           trivy convert \
             --format "$REPORT_FORMAT" \
             --output "$OUTPUT_FILE" \
             "trivy-results-repo-${VERSION}.json"
-
-
       - name: Upload Trivy repository scan report
         if: always()
         uses: actions/upload-artifact@v4
