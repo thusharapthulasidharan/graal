@@ -456,7 +456,7 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
     // Set for top level contexts, null for inner contexts
     private final TruffleContext strongCreatorTruffleContext;
     // Set for inner contexts, null for top level contexts
-    @CompilationFinal private volatile Reference<TruffleContext> weakCreatorTruffleContext;
+    @CompilationFinal private volatile TruffleContextCleanableReference weakCreatorTruffleContext;
 
     private ExecutorService cleanupExecutorService;
     private Future<?> cleanupFuture;
@@ -482,7 +482,7 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
     private int languageInitializationFailures;
 
     final PolyglotContextImpl parent;
-    volatile Map<String, Object> polyglotBindings; // for direct legacy access
+    volatile Map<String, PolyglotBindings.Entry> polyglotBindings; // for direct legacy access
     volatile PolyglotBindings polyglotHostBindings; // for accesses from the polyglot api
     private final PolyglotBindings polyglotBindingsObject = new PolyglotBindings(this);
     final PolyglotLanguage creator; // creator for internal contexts
@@ -611,7 +611,7 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
     }
 
     Context getContextAPI() {
-        Context result = this.weakAPI.get();
+        Context result = readContextAPI(this.weakAPI);
         if (result == null) {
             CompilerDirectives.transferToInterpreterAndInvalidate();
             if (parent == null) {
@@ -628,6 +628,11 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
             }
         }
         return result;
+    }
+
+    @TruffleBoundary(allowInlining = true)
+    private static Context readContextAPI(Reference<Context> reference) {
+        return reference.get();
     }
 
     Context getContextAPIOrNull() {
@@ -665,7 +670,7 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
         }
     }
 
-    void setCreatorTruffleContextReference(Reference<TruffleContext> reference) {
+    void setCreatorTruffleContextReference(TruffleContextCleanableReference reference) {
         assert reference != null : "Reference must be non-null";
         assert strongCreatorTruffleContext == null : "Must not be set for top level context";
         assert weakCreatorTruffleContext == null : "Must be set once";
@@ -1662,8 +1667,8 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
         }
     }
 
-    public Map<String, Object> getPolyglotGuestBindings() {
-        Map<String, Object> bindings = this.polyglotBindings;
+    public Map<String, PolyglotBindings.Entry> getPolyglotGuestBindings() {
+        Map<String, PolyglotBindings.Entry> bindings = this.polyglotBindings;
         if (bindings == null) {
             initPolyglotBindings();
             bindings = this.polyglotBindings;
@@ -2237,35 +2242,58 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
     }
 
     public Object asValue(Object hostValue) {
-        PolyglotLanguageContext languageContext = this.getHostContext();
-        Object prev = hostEnter(languageContext);
+        PolyglotLanguageContext hostContext = getHostContext();
+        Object prev = hostEnter(hostContext);
         try {
             checkClosed();
-            PolyglotLanguageContext targetLanguageContext;
-            if (getAPIAccess().isValue(hostValue)) {
-                // fast path for when no context migration is necessary
-                PolyglotLanguageContext valueContext = (PolyglotLanguageContext) getAPIAccess().getValueContext(hostValue);
-                if (valueContext != null && valueContext.context == this) {
-                    return hostValue;
-                }
-                targetLanguageContext = languageContext;
-            } else if (PolyglotWrapper.isInstance(hostValue)) {
-                // host wrappers can nicely reuse the associated context
-                targetLanguageContext = PolyglotWrapper.getLanguageContext(hostValue);
-                if (this != targetLanguageContext.context) {
-                    // this will fail later in toGuestValue when migrating
-                    // or succeed in case of host languages.
-                    targetLanguageContext = languageContext;
-                }
-            } else {
-                targetLanguageContext = languageContext;
+            if (getLocalValueContext(hostValue) != null) {
+                return hostValue;
             }
-            return targetLanguageContext.asValue(toGuestValue(null, hostValue, true));
+            PolyglotLanguageContext target = getConversionContext(hostValue, hostContext);
+            return target.asValue(toGuestValue(null, hostValue, true));
         } catch (Throwable e) {
-            throw PolyglotImpl.guestToHostException(this.getHostContext(), e, true);
+            throw PolyglotImpl.guestToHostException(hostContext, e, true);
         } finally {
-            hostLeave(languageContext, prev);
+            hostLeave(hostContext, prev);
         }
+    }
+
+    PolyglotBindings.Entry asBindingEntry(Object hostValue) {
+        PolyglotLanguageContext hostContext = getHostContext();
+        Object prev = hostEnter(hostContext);
+        try {
+            checkClosed();
+            PolyglotLanguageContext valueContext = getLocalValueContext(hostValue);
+            if (valueContext != null) {
+                return new PolyglotBindings.Entry(valueContext, getAPIAccess().getValueReceiver(hostValue), getAPIAccess().getValueDispatch(hostValue));
+            }
+            PolyglotLanguageContext target = getConversionContext(hostValue, hostContext);
+            return new PolyglotBindings.Entry(target, toGuestValue(null, hostValue, true));
+        } catch (Throwable e) {
+            throw PolyglotImpl.guestToHostException(hostContext, e, true);
+        } finally {
+            hostLeave(hostContext, prev);
+        }
+    }
+
+    private PolyglotLanguageContext getLocalValueContext(Object hostValue) {
+        if (getAPIAccess().isValue(hostValue)) {
+            PolyglotLanguageContext valueContext = (PolyglotLanguageContext) getAPIAccess().getValueContext(hostValue);
+            if (valueContext != null && valueContext.context == this) {
+                return valueContext;
+            }
+        }
+        return null;
+    }
+
+    private PolyglotLanguageContext getConversionContext(Object hostValue, PolyglotLanguageContext hostContext) {
+        if (PolyglotWrapper.isInstance(hostValue)) {
+            PolyglotLanguageContext wrapperContext = PolyglotWrapper.getLanguageContext(hostValue);
+            if (wrapperContext.context == this) {
+                return wrapperContext;
+            }
+        }
+        return hostContext;
     }
 
     static PolyglotEngineImpl getConstantEngine(Node node) {
@@ -2534,11 +2562,9 @@ final class PolyglotContextImpl implements com.oracle.truffle.polyglot.PolyglotI
                 }
             }
             if (polyglotBindings != null) {
-                for (Map.Entry<String, Object> binding : polyglotBindings.entrySet()) {
+                for (Map.Entry<String, PolyglotBindings.Entry> binding : polyglotBindings.entrySet()) {
                     heapRoots.add(binding.getKey());
-                    if (binding.getValue() != null) {
-                        heapRoots.add(getAPIAccess().getValueReceiver(binding.getValue()));
-                    }
+                    heapRoots.add(binding.getValue().receiver());
                 }
             }
         }

@@ -77,13 +77,13 @@ import com.oracle.svm.core.c.BoxedRelocatedPointer;
 import com.oracle.svm.guest.staging.c.function.CFunctionOptions;
 import com.oracle.svm.guest.staging.core.classinitialization.ClassInitializationInfo;
 import com.oracle.svm.shared.config.ObjectLayout;
-import com.oracle.svm.core.heap.FillerArray;
+import com.oracle.svm.guest.staging.core.heap.FillerArray;
 import com.oracle.svm.core.heap.FillerObject;
 import com.oracle.svm.guest.staging.core.heap.Heap;
 import com.oracle.svm.core.heap.InstanceReferenceMapEncoder;
 import com.oracle.svm.core.heap.ReferenceMapEncoder;
 import com.oracle.svm.core.heap.SmallestPossibleObject;
-import com.oracle.svm.core.heap.StoredContinuation;
+import com.oracle.svm.guest.staging.core.heap.StoredContinuation;
 import com.oracle.svm.core.heap.SubstrateReferenceMap;
 import com.oracle.svm.guest.staging.hub.DynamicHubSupport;
 import com.oracle.svm.core.hub.DynamicHubUtils;
@@ -505,14 +505,14 @@ public class UniverseBuilder {
     }
 
     private static boolean mustReserveArrayFields(HostedInstanceClass clazz) {
-        if (PodSupport.isPresent() && PodSupport.singleton().mustReserveArrayFields(clazz.getJavaClass())) {
+        if (PodSupport.isPresent() && PodSupport.singleton().mustReserveArrayFields(clazz)) {
             return true;
         }
         if (HybridLayout.isHybrid(clazz)) {
             // A pod ancestor subclassing Object must have already reserved memory for the array
             // fields, unless the pod subclasses Object itself, in which case we would have returned
             // true earlier.
-            return !PodSupport.isPresent() || !PodSupport.singleton().isPodClass(clazz.getJavaClass());
+            return !PodSupport.isPresent() || !PodSupport.singleton().isPodClass(clazz);
         }
         return false;
     }
