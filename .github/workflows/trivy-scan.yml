@@ -107,7 +107,7 @@ jobs:
     steps:
 
       - name: Download GraalVM artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: ./artifacts
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -144,7 +144,7 @@ jobs:
 
 
       - name: Scan GraalVM distribution
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: ./artifacts/extracted/graalvm
@@ -183,7 +183,7 @@ jobs:
 
       - name: Upload Trivy build scan report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-build-scan-${{ inputs.version }}
           path: trivy-results-build-${{ inputs.version }}.*
@@ -204,7 +204,7 @@ jobs:
           persist-credentials: false
 
       - name: Scan GraalVM source repository
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -241,7 +241,7 @@ jobs:
 
       - name: Upload Trivy repository scan report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: trivy-repo-scan-${{ inputs.version }}
           path: trivy-results-repo-${{ inputs.version }}.*
