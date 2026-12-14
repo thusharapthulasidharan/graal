@@ -7,6 +7,7 @@ multi-ecosystem-groups:
   jvm:
     schedule:
       interval: 'monthly'
+    target-branch: 'release/graal-vm/25.6'
   bundler:
     schedule:
       interval: 'monthly'
@@ -16,7 +17,6 @@ updates:
     directory: '/'
     patterns: ['*']
     multi-ecosystem-group: 'gha'
-    target-branch: 'release/graal-vm/25.6'
     cooldown:
       default-days: 7
 
