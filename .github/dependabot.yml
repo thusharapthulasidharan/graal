@@ -4,6 +4,7 @@ multi-ecosystem-groups:
   maven-gradle:
     schedule:
       interval: 'monthly'
+    target-branch: 'release/graal-vm/25.6'
 
 updates:
   - package-ecosystem: 'github-actions'
