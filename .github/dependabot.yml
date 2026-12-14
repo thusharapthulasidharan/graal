@@ -16,7 +16,7 @@ updates:
     directory: '/'
     patterns: ['*']
     multi-ecosystem-group: 'gha'
-    target-branch: "release/graal-vm/25.6"
+    target-branch: 'release/graal-vm/25.6'
     cooldown:
       default-days: 7
 
