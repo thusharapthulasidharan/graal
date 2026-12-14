@@ -4,6 +4,7 @@ multi-ecosystem-groups:
   gha:
     schedule:
       interval: 'monthly'
+    target-branch: 'release/graal-vm/25.6'
   jvm:
     schedule:
       interval: 'monthly'
@@ -11,6 +12,7 @@ multi-ecosystem-groups:
   bundler:
     schedule:
       interval: 'monthly'
+    target-branch: 'release/graal-vm/25.6'
 
 updates:
   - package-ecosystem: 'github-actions'
